@@ -13,7 +13,14 @@ func packet(from source: IPv4 = localIP, to destination: IPv4 = peerIP) -> [UInt
     [0x45, 0, 0, 20, 0, 0, 0, 0, 64, 1, 0, 0] + source.bytes + destination.bytes
 }
 func arp(op: UInt8, source: IPv4 = peerIP, target: IPv4 = localIP, sourceMAC: [UInt8] = peerMAC) -> [UInt8] {
-    localMAC + sourceMAC + [8, 6, 0, 1, 8, 0, 6, 4, 0, op] + sourceMAC + source.bytes + localMAC + target.bytes
+    var frame: [UInt8] = localMAC
+    frame.append(contentsOf: sourceMAC)
+    frame.append(contentsOf: [8, 6, 0, 1, 8, 0, 6, 4, 0, op])
+    frame.append(contentsOf: sourceMAC)
+    frame.append(contentsOf: source.bytes)
+    frame.append(contentsOf: localMAC)
+    frame.append(contentsOf: target.bytes)
+    return frame
 }
 
 @Test func strictAddresses() {
