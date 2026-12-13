@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Private stdio frontend for the canonical OpenRad runtime. No secrets in argv.
 use anyhow::{bail, ensure, Context, Result};
+use openrad::i18n::Language;
 use openrad::{network::{NetworkPassword, NetworkRequest}, output::ReportDirectory,
     protocol::Identity, runtime::{self, Command, Options, Update}, session::Session};
 use serde::Deserialize;
@@ -34,20 +35,20 @@ fn emit(value: Value) {
     let _ = out.write_all(b"\n");
     let _ = out.flush();
 }
-fn phase(value: &str, detail: &str) { emit(json!({"event":"phase", "phase":value, "detail":detail})); }
+fn phase(value: &str, detail: &str) { emit(json!({"event":"phase", "phase":value, "detail":detail, "display_detail":Language::Portuguese.message(detail)})); }
 fn reply(id: u64, result: Result<()>) {
     match result {
         Ok(()) => emit(json!({"event":"reply","id":id,"ok":true})),
-        Err(e) => emit(json!({"event":"reply","id":id,"ok":false,"error":format!("{e:#}")})),
+        Err(e) => emit(json!({"event":"reply","id":id,"ok":false,"error":Language::Portuguese.message(&format!("{e:#}"))})),
     }
 }
 fn report(update: Update) {
     let event = match update {
         Update::State(snapshot) => json!({"event":"state", "snapshot":snapshot}),
-        Update::Operation {message,error} => json!({"event":"operation","message":message,"error":error}),
-        Update::CommandResult {id,message,error,catalog} => json!({"event":"result","id":id,"message":message,"error":error,"catalog":catalog}),
+        Update::Operation {message,error} => json!({"event":"operation","message":Language::Portuguese.message(&message),"error":error}),
+        Update::CommandResult {id,message,error,catalog} => json!({"event":"result","id":id,"message":Language::Portuguese.message(&message),"error":error,"catalog":catalog}),
         Update::Catalog {query,networks,cursor,append} => json!({"event":"catalog","query":query,"networks":networks,"cursor":cursor,"append":append}),
-        Update::Ping {peer,id,rtt_ms,error} => json!({"event":"ping","peer":peer,"id":id,"rtt_ms":rtt_ms,"error":error}),
+        Update::Ping {peer,id,rtt_ms,error} => json!({"event":"ping","peer":peer,"id":id,"rtt_ms":rtt_ms,"error":error.map(|e| Language::Portuguese.message(&e))}),
     };
     emit(event);
 }
@@ -61,7 +62,7 @@ fn identity(profile: &Path, name: &str, stop: Arc<AtomicBool>) -> Result<Identit
     ensure!(!intent.exists(), "An earlier registration has an unknown outcome. The previous device was preserved; automatic registration is disabled.");
     ensure!(!profile.join("registration-complete").exists(),
         "Saved Keychain identity is missing for a previously registered device; automatic registration is disabled");
-    phase("provisioning", "Регистрация устройства в Radmin");
+    phase("provisioning", "Registrando dispositivo no Radmin");
     let new_identity = Session::provision_controlled(openrad::SERVER_MODULUS, name,
         openrad::DEFAULT_BOOTSTRAP_HOST, &ReportDirectory::disabled(),
         &mut || {
@@ -79,7 +80,7 @@ fn identity(profile: &Path, name: &str, stop: Arc<AtomicBool>) -> Result<Identit
         match identity_store::store(profile, &bytes, &stop) {
             Ok(()) => break,
             Err(_) => {
-                phase("storage", "Не удалось сохранить устройство в Связке ключей. Разблокируйте её; запись будет повторена.");
+                phase("storage", "Não foi possível salvar o dispositivo nas Chaves do macOS. Desbloqueie-as para tentar salvar novamente.");
                 if stop.load(Ordering::Relaxed) {
                     // Preserve recovery under private permissions instead of losing an issued device.
                     let mut recovery = OpenOptions::new().write(true).create_new(true).mode(0o600)
@@ -166,7 +167,7 @@ fn main() -> Result<()> {
                             let device = session_identity.get_or_load(|| identity(&profile, &request.name, worker_stop.clone()))?;
                             ensure!(!worker_stop.load(Ordering::Relaxed), "cancelled");
                             emit(json!({"event":"device","name":device.node_name,"vip":device.vip}));
-                            phase("connecting", "Подключение к серверу Radmin");
+                            phase("connecting", "Conectando ao servidor Radmin");
                             let helper = std::env::current_exe()?.with_file_name("radmin-bridge");
                             let metrics = std::sync::Mutex::new(performance::PerformanceLog::open(&profile).ok());
                             let diagnostics = metrics.lock().ok().and_then(|log| log.as_ref().map(|log| log.diagnostics())).unwrap_or_default();
@@ -180,16 +181,16 @@ fn main() -> Result<()> {
                         if alive.load(Ordering::Relaxed) {
                             match result {
                                 Err(e) if !worker_stop.load(Ordering::Relaxed) => phase("error", &format!("{e:#}")),
-                                _ => phase("stopped", "Отключено"),
+                                _ => phase("stopped", "Desconectado"),
                             }
                         }
                     });
                     running = Some(Running {stop,commands:tx,worker});
                 },
                 "disconnect" => {
-                    phase("stopping", "Отключение");
+                    phase("stopping", "Desconectando");
                     if let Some(worker) = running.take() { worker.stop(); }
-                    phase("stopped", "Отключено");
+                    phase("stopped", "Desconectado");
                 },
                 "join" | "create" | "leave" | "retry_interface" | "retry_peers" | "ping" | "search" => {
                     let current = running.as_ref().context("Connect first")?;

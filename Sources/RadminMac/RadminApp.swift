@@ -14,15 +14,15 @@ struct RadminApp: App {
         Settings { RadminPreferences(model: model) }
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandMenu("Система") {
-                Button(model.active ? "Отключить" : "Подключить") { if model.active { model.disconnect() } else { model.connect() } }
+            CommandMenu("Sistema") {
+                Button(model.active ? "Desconectar" : "Conectar") { if model.active { model.disconnect() } else { model.connect() } }
                 Divider()
-                SettingsLink { Text("Настройки…") }
+                SettingsLink { Text("Ajustes…") }
             }
-            CommandMenu("Сеть") {
-                Button("Создать сеть…") { model.showCreateNetwork = true }.keyboardShortcut("n").disabled(!model.serverConnected)
-                Button("Присоединиться к сети…") { model.showJoinNetwork = true }.keyboardShortcut("j").disabled(!model.serverConnected)
-                Button("Повторить соединения") { model.retryPeers() }.disabled(!model.serverConnected)
+            CommandMenu("Rede") {
+                Button("Criar rede…") { model.showCreateNetwork = true }.keyboardShortcut("n").disabled(!model.serverConnected)
+                Button("Entrar em uma rede…") { model.showJoinNetwork = true }.keyboardShortcut("j").disabled(!model.serverConnected)
+                Button("Tentar conexões novamente") { model.retryPeers() }.disabled(!model.serverConnected)
             }
         }
     }
