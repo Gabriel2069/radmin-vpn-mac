@@ -237,7 +237,7 @@ private struct RadminWindowContent: View {
                 LabeledContent("Perdas: fila / encaminhamento", value: "\(traffic.forwardQueueDropped ?? 0) / \(traffic.forwardingDropped ?? 0)")
             }
             Divider()
-            Text("Cliente independente · 0.3.4\nOpenRad 2.0.1 · GPL-3.0 / MIT\nSem vínculo com a Famatech.").font(.system(size: 10)).foregroundStyle(.secondary)
+            Text("Cliente independente · 0.3.5\nOpenRad 2.0.1 · GPL-3.0 / MIT\nSem vínculo com a Famatech.").font(.system(size: 10)).foregroundStyle(.secondary)
         }.font(.system(size: 11))
     }
     private func power() { if model.active { model.disconnect() } else { model.connect() } }

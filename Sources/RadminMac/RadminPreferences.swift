@@ -49,7 +49,7 @@ struct RadminPreferences: View {
                     if updates.available { Button("Abrir versão disponível") { updates.openReleases() } }
                 default:
                     Text("Radmin VPN para macOS").font(.headline)
-                    Text("Versão \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.4") · SwiftUI · OpenRad 2.0.1")
+                    Text("Versão \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.5") · SwiftUI · OpenRad 2.0.1")
                     Text("Cliente independente e compatível. Sem vínculo com a Famatech. Conexão nativa, sem Wine ou componentes do Windows.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                     Link("Motor OpenRad original", destination: URL(string: "https://github.com/gringoestrangeiro/openrad")!)

@@ -45,10 +45,9 @@ pub fn read(profile: &Path, stop: &AtomicBool) -> Result<Option<Zeroizing<Vec<u8
     invoke("read", profile, None, stop)
 }
 pub fn load_or_migrate(profile: &Path, stop: &Arc<AtomicBool>) -> Result<Option<Zeroizing<Vec<u8>>>> {
-    match read(profile, stop)? {
-        Some(bytes) => Ok(Some(bytes)),
-        None => invoke("migrate", profile, None, stop),
-    }
+    // The helper first reads silently, then lets macOS authorize the same
+    // existing item if needed. Denial remains an error, not a new registration.
+    invoke("migrate", profile, None, stop)
 }
 pub fn store(profile: &Path, bytes: &[u8], stop: &AtomicBool) -> Result<()> {
     ensure!(!bytes.is_empty() && bytes.len() as u64 <= LIMIT, "Invalid identity size");

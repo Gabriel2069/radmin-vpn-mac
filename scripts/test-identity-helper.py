@@ -42,8 +42,10 @@ def operation(parent, op, expected, matches=0, mode='normal'):
 unsigned = subprocess.run([str(helper), 'read', account], capture_output=True, timeout=5)
 assert unsigned.returncode == 12 and not unsigned.stdout
 operation(clients[0], 'read', 10)
+operation(clients[0], 'migrate', 10)
 operation(clients[0], 'store', 0)
 operation(clients[1], 'read', 0, 1)
+operation(clients[1], 'migrate', 0, 1)
 operation(clients[1], 'store', 11, mode='mismatch')
 operation(clients[0], 'read', 0, 1)
 assert clients[0].read_bytes() != clients[1].read_bytes()

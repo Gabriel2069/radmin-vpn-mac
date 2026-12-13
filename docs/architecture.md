@@ -41,7 +41,7 @@ path for development.
 The stable credential executable checks the parent engine's code signature
 against a pinned identifier/certificate and requires an output pipe. It has no
 networking, root privilege, or public credential-export command. Ordinary reads
-and stores prohibit Keychain UI. An explicitly needed legacy migration can ask
+and stores prohibit Keychain UI. The connect flow can ask macOS to authorize reading an existing record when its silent read reports that interaction is not allowed. Denial stops the connection without replacing the record. A legacy migration can ask
 macOS to authorize reading the previous record, then create a separate new record
 owned by the stable component. The original record is retained. An existing
 different identity is not overwritten or replaced by a new registration.

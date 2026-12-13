@@ -117,8 +117,18 @@ int main(int argc,char **argv) {
         s=add(account,bytes);
     } else {
         s=find(IDENTITY_SERVICE,account,&bytes);
-        if (migrating && s==errSecItemNotFound) {
-            // The only interactive operation: copy the old item after OS approval.
+        if (migrating && s==errSecInteractionNotAllowed) {
+            // A new signing identity may need authorization to read the existing
+            // item. Ask macOS, never bypass its ACL or replace the record.
+#ifndef FIXTURE_KEYCHAIN
+            SecKeychainSetUserInteractionAllowed(true);
+#endif
+            s=find(IDENTITY_SERVICE,account,&bytes);
+            SecKeychainSetUserInteractionAllowed(false);
+            // A failed authorization must never be interpreted as a missing item.
+            if (s==errSecItemNotFound) s=errSecAuthFailed;
+        } else if (migrating && s==errSecItemNotFound) {
+            // Copy the old item after OS approval.
             // Its data/ACL are never replaced or removed.
 #ifndef FIXTURE_KEYCHAIN
             SecKeychainSetUserInteractionAllowed(true);
