@@ -97,7 +97,8 @@ int main(int argc,char **argv) {
     int reading=strcmp(argv[1],"read")==0, migrating=strcmp(argv[1],"migrate")==0;
     int storing=strcmp(argv[1],"store")==0;
     if ((!reading && !migrating && !storing) || !caller_allowed()) return CALLER_REJECTED;
-    SecKeychainSetUserInteractionAllowed(false);
+    OSStatus interaction=SecKeychainSetUserInteractionAllowed(false);
+    if (interaction!=errSecSuccess) { fprintf(stderr,"keychain_status=%d\n",(int)interaction); return UNAVAILABLE; }
 #ifdef FIXTURE_KEYCHAIN
     if (SecKeychainOpen(FIXTURE_KEYCHAIN,&fixture_keychain)!=errSecSuccess) return UNAVAILABLE;
 #endif
@@ -117,13 +118,15 @@ int main(int argc,char **argv) {
         s=add(account,bytes);
     } else {
         s=find(IDENTITY_SERVICE,account,&bytes);
-        if (migrating && s==errSecInteractionNotAllowed) {
+        if (migrating && (s==errSecInteractionNotAllowed || s==errSecAuthFailed)) {
             // A new signing identity may need authorization to read the existing
             // item. Ask macOS, never bypass its ACL or replace the record.
 #ifndef FIXTURE_KEYCHAIN
-            SecKeychainSetUserInteractionAllowed(true);
+            s=SecKeychainSetUserInteractionAllowed(true);
+#else
+            s=errSecSuccess;
 #endif
-            s=find(IDENTITY_SERVICE,account,&bytes);
+            if (s==errSecSuccess) { s=find(IDENTITY_SERVICE,account,&bytes); }
             SecKeychainSetUserInteractionAllowed(false);
             // A failed authorization must never be interpreted as a missing item.
             if (s==errSecItemNotFound) s=errSecAuthFailed;
@@ -131,14 +134,17 @@ int main(int argc,char **argv) {
             // Copy the old item after OS approval.
             // Its data/ACL are never replaced or removed.
 #ifndef FIXTURE_KEYCHAIN
-            SecKeychainSetUserInteractionAllowed(true);
+            s=SecKeychainSetUserInteractionAllowed(true);
+#else
+            s=errSecSuccess;
 #endif
-            s=find(LEGACY_SERVICE,account,&bytes);
+            if (s==errSecSuccess) { s=find(LEGACY_SERVICE,account,&bytes); }
             SecKeychainSetUserInteractionAllowed(false);
             if (!s) s=add(account,bytes);
         }
     }
     int result=s==0?0:(s==errSecItemNotFound?MISSING:UNAVAILABLE);
+    if (result==UNAVAILABLE && s!=0) fprintf(stderr,"keychain_status=%d\n",(int)s);
     if (!result && !storing) result=emit(bytes);
     if (bytes) CFRelease(bytes);
 #ifdef FIXTURE_KEYCHAIN

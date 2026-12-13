@@ -37,6 +37,8 @@ def operation(parent, op, expected, matches=0, mode='normal'):
     result = subprocess.run([str(parent), str(helper), op, account, mode],
                             capture_output=True, text=True, timeout=10, check=True)
     assert result.stdout.strip() == f'status={expected} matches_fixture={matches}', result.stdout
+    if expected == 11:
+        assert any(line.startswith('keychain_status=') and line.split('=', 1)[1].lstrip('-').isdigit() for line in result.stderr.splitlines()), result.stderr
     print(f'{op}: status {expected}, fixture comparison {matches}')
 
 unsigned = subprocess.run([str(helper), 'read', account], capture_output=True, timeout=5)

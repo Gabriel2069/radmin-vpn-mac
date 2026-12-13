@@ -11,7 +11,7 @@ fn invoke(operation: &str, profile: &Path, payload: Option<&[u8]>, stop: &Atomic
     let helper = std::env::current_exe()?.with_file_name("radmin-identity-helper");
     let mut child = Command::new(helper).arg(operation).arg(profile)
         .stdin(if payload.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+        .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
         .context("Cannot start the Keychain identity component")?;
     let output = child.stdout.take().context("Missing identity pipe")?;
     let reader = thread::spawn(move || {
@@ -33,11 +33,18 @@ fn invoke(operation: &str, profile: &Path, payload: Option<&[u8]>, stop: &Atomic
     };
     let bytes = reader.join().map_err(|_| anyhow::anyhow!("Keychain output reader failed"))??;
     ensure!(bytes.len() as u64 <= LIMIT, "Keychain identity size limit");
+    // Only accept a numeric OSStatus from the signed helper; never expose stderr contents.
+    let mut diagnostic = String::new();
+    if let Some(stderr) = child.stderr.take() { let _ = stderr.take(128).read_to_string(&mut diagnostic); }
+    let os_status = diagnostic.trim().strip_prefix("keychain_status=").and_then(|value| value.parse::<i32>().ok());
     match status.code() {
         Some(0) => Ok(Some(bytes)),
         Some(10) => Ok(None),
         Some(12) => bail!("Keychain identity component rejected the caller signature"),
-        _ => bail!("Keychain identity access was not authorized; previous device preserved"),
+        _ => match os_status {
+            Some(code) => bail!("Keychain identity access was not authorized; previous device preserved (OSStatus {code})"),
+            None => bail!("Keychain identity access was not authorized; previous device preserved"),
+        },
     }
 }
 

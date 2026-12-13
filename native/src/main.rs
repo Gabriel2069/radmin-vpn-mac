@@ -37,6 +37,9 @@ fn emit(value: Value) {
     let _ = out.flush();
 }
 fn display_detail(detail: &str) -> String {
+    if let Some(code) = detail.strip_prefix("Keychain identity access was not authorized; previous device preserved (OSStatus ").and_then(|s| s.strip_suffix(")")).and_then(|s| s.parse::<i32>().ok()) {
+        return format!("O acesso à identidade no Chaves não foi autorizado. Seu dispositivo anterior foi preservado. (OSStatus {code})");
+    }
     match detail {
         "Keychain identity access was not authorized; previous device preserved" => "O acesso à identidade no Chaves não foi autorizado. Seu dispositivo anterior foi preservado.".into(),
         "Keychain identity component rejected the caller signature" => "O componente do Chaves rejeitou a assinatura do motor.".into(),
@@ -243,5 +246,6 @@ mod privacy_tests {
     #[test]
     fn authorization_error_is_localized() {
         assert!(display_detail("Keychain identity access was not authorized; previous device preserved").contains("preservado"));
+        assert!(display_detail("Keychain identity access was not authorized; previous device preserved (OSStatus -25308)").contains("OSStatus -25308"));
     }
 }
