@@ -116,10 +116,21 @@ mod tests {
                     {"phase":"synthetic-secret","setup_ms":5,"ticket":"synthetic-secret"}]}}});
         let clean = setup_record(&value).unwrap();
         assert_eq!(clean["tcp_candidates"],1);
+        assert!(clean.get("rid").is_none());
         assert_eq!(clean["attempts"][0]["setup_ms"],250);
         assert_eq!(clean["attempts"][0]["failed"],true);
         let text = clean.to_string();
         assert!(!text.contains("synthetic-secret") && !text.contains("192.0.2.3"));
+    }
+    #[test]
+    fn local_journal_quota_preserves_existing_files() {
+        let root = std::env::temp_dir().join(format!("radmin-log-test-{}-{}", std::process::id(), rand::random::<u64>()));
+        fs::create_dir(&root).unwrap();
+        drop(PerformanceLog::open(&root).unwrap());
+        drop(PerformanceLog::open(&root).unwrap());
+        assert!(PerformanceLog::open(&root).is_err());
+        assert_eq!(fs::read_dir(root.join("performance-v2")).unwrap().count(), 4);
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn session_event_is_kept_without_logging_server_address() {

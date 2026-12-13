@@ -229,3 +229,19 @@ fn main() -> Result<()> {
     if let Some(worker) = running { worker.stop(); }
     Ok(())
 }
+
+#[cfg(test)]
+mod privacy_tests {
+    use super::*;
+    #[test]
+    fn diagnostics_are_disabled_unless_explicitly_enabled() {
+        let default: Request = serde_json::from_str(r#"{"id":1,"command":"connect"}"#).unwrap();
+        let enabled: Request = serde_json::from_str(r#"{"id":2,"command":"connect","local_diagnostics":true}"#).unwrap();
+        assert!(!default.local_diagnostics);
+        assert!(enabled.local_diagnostics);
+    }
+    #[test]
+    fn authorization_error_is_localized() {
+        assert!(display_detail("Keychain identity access was not authorized; previous device preserved").contains("preservado"));
+    }
+}

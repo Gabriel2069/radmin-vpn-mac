@@ -191,13 +191,16 @@ final class RuntimeModel: ObservableObject {
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
+            guard !data.isEmpty else { handle.readabilityHandler = nil; return }
             Task { @MainActor in
                 guard let self, self.generation == token else { return }
                 self.consume(data)
             }
         }
         // Consume bounded diagnostics; credentials are never sent to this pipe.
-        stderr.fileHandleForReading.readabilityHandler = { handle in _ = handle.availableData }
+        stderr.fileHandleForReading.readabilityHandler = { handle in
+            if handle.availableData.isEmpty { handle.readabilityHandler = nil }
+        }
         child.terminationHandler = { [weak self] process in
             let status = process.terminationStatus
             Task { @MainActor in
