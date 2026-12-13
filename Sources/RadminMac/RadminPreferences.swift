@@ -5,6 +5,7 @@ struct RadminPreferences: View {
     @ObservedObject var model: RuntimeModel
     @ObservedObject var updates: ReleaseUpdates
     @AppStorage("automaticReleaseChecks") private var automaticReleaseChecks = true
+    @AppStorage("localDiagnostics") private var localDiagnostics = false
     @AppStorage("appearance") private var appearance = RadminAppearance.dark.rawValue
     @State private var section = 0
     var body: some View {
@@ -13,6 +14,7 @@ struct RadminPreferences: View {
                 item("Aparência", image: "paintpalette", index: 0)
                 item("Conexão", image: "server.rack", index: 1)
                 item("Atualizações", image: "arrow.triangle.2.circlepath", index: 3)
+                item("Privacidade", image: "shield", index: 4)
                 item("Sobre", image: "info.circle", index: 2)
                 Spacer()
             }.padding(10).frame(width: 175).background(.quaternary.opacity(0.35))
@@ -47,9 +49,14 @@ struct RadminPreferences: View {
                     Text(updates.status).font(.system(size: 12)).textSelection(.enabled)
                     Button("Buscar agora") { Task { await updates.check() } }.disabled(updates.checking)
                     if updates.available { Button("Abrir versão disponível") { updates.openReleases() } }
+                case 4:
+                    Text("Privacidade e desempenho").font(.headline)
+                    Toggle("Gravar diagnósticos locais", isOn: $localDiagnostics).disabled(model.active)
+                    Text("Desativado por padrão. Quando ativado, grava métricas locais limitadas para auxiliar na solução de problemas. A alteração vale para a próxima conexão.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("As credenciais da VPN permanecem no Chaves do macOS em condições normais. Os diagnósticos não são enviados a servidores externos.").font(.system(size: 11)).foregroundStyle(.secondary)
                 default:
                     Text("Radmin VPN para macOS").font(.headline)
-                    Text("Versão \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.5") · SwiftUI · OpenRad 2.0.1")
+                    Text("Versão \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.6") · SwiftUI · OpenRad 2.0.1")
                     Text("Cliente independente e compatível. Sem vínculo com a Famatech. Conexão nativa, sem Wine ou componentes do Windows.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                     Link("Motor OpenRad original", destination: URL(string: "https://github.com/gringoestrangeiro/openrad")!)

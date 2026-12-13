@@ -8,8 +8,18 @@ use std::{fs, io::{BufWriter, Write}, os::unix::fs::{DirBuilderExt, OpenOptionsE
 pub struct PerformanceLog { sender: Option<SyncSender<Value>>, writer: Option<thread::JoinHandle<()>>, next: Instant }
 impl PerformanceLog {
     pub fn open(profile: &Path) -> std::io::Result<Self> {
-        let directory = profile.join("performance");
+        let directory = profile.join("performance-v2");
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&directory)?;
+        // Preserve historical journals. Refuse new sessions at the local quota.
+        if !fs::symlink_metadata(&directory)?.is_dir() {
+            return Err(std::io::Error::other("Invalid diagnostics directory"));
+        }
+        let mut count = 0;
+        for entry in fs::read_dir(&directory)? {
+            entry?;
+            count += 1;
+            if count >= 3 { return Err(std::io::Error::other("Local diagnostics quota reached")); }
+        }
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let file = fs::OpenOptions::new().create_new(true).write(true).mode(0o600)
             .custom_flags(libc::O_NOFOLLOW).open(directory.join(format!("metrics-{stamp}-{}.jsonl",std::process::id())))?;
@@ -26,7 +36,7 @@ impl PerformanceLog {
                     if let Some(record) = setup_record(&value) {
                         if let Ok(mut line) = serde_json::to_vec(&record) {
                             line.push(b'\n');
-                            if setup_bytes + line.len() <= 8 * 1024 * 1024 && setup_output.write_all(&line).is_ok() {
+                            if setup_bytes + line.len() <= 1024 * 1024 && setup_output.write_all(&line).is_ok() {
                                 setup_bytes += line.len();
                                 let _ = setup_output.flush();
                             }
@@ -36,8 +46,8 @@ impl PerformanceLog {
                 }
                 let Ok(mut line) = serde_json::to_vec(&value) else { continue };
                 line.push(b'\n');
-                // Stop recording at 8 MiB; retain earlier journals without deletion.
-                if bytes + line.len() > 8 * 1024 * 1024 { break; }
+                // Stop recording at 1 MiB; retain earlier journals without deletion.
+                if bytes + line.len() > 1024 * 1024 { break; }
                 if output.write_all(&line).is_err() || output.flush().is_err() { break; }
                 bytes += line.len();
             }
@@ -68,7 +78,7 @@ fn setup_record(value: &Value) -> Option<Value> {
     if !matches!(event, "session_start" | "session_attached" | "interface_ready" | "peer_connecting" | "peer_transport_attempts" | "peer_connected" | "peer_closed" | "peer_retry_scheduled") { return None; }
     let details = value.get("details")?;
     let mut record = json!({"event":event,"unix_ms":value.get("timestamp_ms")?.as_u64()?});
-    for name in ["rid", "attempt", "setup_ms", "lifetime_ms", "connected_ms", "delay_ms", "latency_ms", "peers", "networks"] {
+    for name in ["attempt", "setup_ms", "lifetime_ms", "connected_ms", "delay_ms", "latency_ms", "peers", "networks"] {
         if let Some(number) = details.get(name).and_then(Value::as_u64) { record[name] = number.into(); }
     }
     for name in ["incoming", "cancelled"] {

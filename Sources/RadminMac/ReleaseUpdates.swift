@@ -54,7 +54,7 @@ final class ReleaseUpdates: ObservableObject {
             }
             guard http.statusCode == 200, data.count <= 1_048_576 else { throw URLError(.badServerResponse) }
             let release = try JSONDecoder().decode(Release.self, from: data)
-            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.4"
+            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.6"
             guard !release.draft, !release.prerelease,
                   let latest = Self.version(release.tag_name), let installed = Self.version(current) else {
                 throw URLError(.cannotParseResponse)

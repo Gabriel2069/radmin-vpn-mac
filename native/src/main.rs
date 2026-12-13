@@ -26,6 +26,7 @@ struct Request {
     #[serde(default)] peer: u64,
     #[serde(default)] control_only: bool,
     #[serde(default)] force_relay: bool,
+    #[serde(default)] local_diagnostics: bool,
 }
 
 fn emit(value: Value) {
@@ -35,11 +36,23 @@ fn emit(value: Value) {
     let _ = out.write_all(b"\n");
     let _ = out.flush();
 }
-fn phase(value: &str, detail: &str) { emit(json!({"event":"phase", "phase":value, "detail":detail, "display_detail":Language::Portuguese.message(detail)})); }
+fn display_detail(detail: &str) -> String {
+    match detail {
+        "Keychain identity access was not authorized; previous device preserved" => "O acesso à identidade no Chaves não foi autorizado. Seu dispositivo anterior foi preservado.".into(),
+        "Keychain identity component rejected the caller signature" => "O componente do Chaves rejeitou a assinatura do motor.".into(),
+        "Keychain access cancelled or timed out" => "O acesso ao Chaves foi cancelado ou excedeu o tempo limite.".into(),
+        "Cannot start the Keychain identity component" => "Não foi possível iniciar o componente do Chaves.".into(),
+        "Already connecting or connected" => "Já conectado ou em conexão.".into(),
+        "Connect first" => "Conecte-se primeiro.".into(),
+        "Network password is required" => "A senha da rede é obrigatória.".into(),
+        _ => Language::Portuguese.message(detail),
+    }
+}
+fn phase(value: &str, detail: &str) { emit(json!({"event":"phase", "phase":value, "detail":detail, "display_detail":display_detail(detail)})); }
 fn reply(id: u64, result: Result<()>) {
     match result {
         Ok(()) => emit(json!({"event":"reply","id":id,"ok":true})),
-        Err(e) => emit(json!({"event":"reply","id":id,"ok":false,"error":Language::Portuguese.message(&format!("{e:#}"))})),
+        Err(e) => emit(json!({"event":"reply","id":id,"ok":false,"error":display_detail(&format!("{e:#}"))})),
     }
 }
 fn report(update: Update) {
@@ -169,12 +182,12 @@ fn main() -> Result<()> {
                             emit(json!({"event":"device","name":device.node_name,"vip":device.vip}));
                             phase("connecting", "Conectando ao servidor Radmin");
                             let helper = std::env::current_exe()?.with_file_name("radmin-bridge");
-                            let metrics = std::sync::Mutex::new(performance::PerformanceLog::open(&profile).ok());
-                            let diagnostics = metrics.lock().ok().and_then(|log| log.as_ref().map(|log| log.diagnostics())).unwrap_or_default();
+                            let metrics = request.local_diagnostics.then(|| std::sync::Mutex::new(performance::PerformanceLog::open(&profile).ok()));
+                            let diagnostics = metrics.as_ref().and_then(|metrics| metrics.lock().ok().and_then(|log| log.as_ref().map(|log| log.diagnostics()))).unwrap_or_default();
                             let options = Options { helper:Some(helper), disable_interface:request.control_only,
                                 force_relay:request.force_relay, diagnostics, ..Default::default() };
                             runtime::run(device, openrad::SERVER_MODULUS.to_vec(), options, rx, worker_stop.clone(), |update| {
-                                if let Update::State(state) = &update { if let Ok(mut logger) = metrics.lock() { if let Some(log) = logger.as_mut() { log.record(state); } } }
+                                if let (Some(metrics), Update::State(state)) = (&metrics, &update) { if let Ok(mut logger) = metrics.lock() { if let Some(log) = logger.as_mut() { log.record(state); } } }
                                 report(update);
                             })
                         })();

@@ -63,3 +63,6 @@ setup log records timing/counts rather than packet contents, keys, or passwords.
   further real-machine validation.
 - Local signing is not Developer ID/notarization; changes to the signing identity
   or the stable credential component may need a new Keychain authorization.
+
+### Local diagnostics (fork)
+Disabled by default. The opt-in journals are stored in a separate performance-v2 directory, with at most four new files of at most 1 MiB each; once full, recording stops rather than deleting prior data. Previous journals are not modified. Peer identifiers are excluded from new setup records. No diagnostic upload is implemented. The latency monitor runs only while connected peers exist.

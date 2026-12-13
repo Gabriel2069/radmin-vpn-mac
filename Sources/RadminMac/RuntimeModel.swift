@@ -53,13 +53,18 @@ final class RuntimeModel: ObservableObject {
         guard let directory = Bundle.main.executableURL?.deletingLastPathComponent() else { return false }
         return FileManager.default.isExecutableFile(atPath: directory.appendingPathComponent("radmin-bridge").path)
     }
-    init() {
+    private func startLinkMonitor() {
+        guard linkMonitorTask == nil else { return }
         linkMonitorTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.refreshLinkQuality()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
+    }
+    private func stopLinkMonitor() {
+        linkMonitorTask?.cancel()
+        linkMonitorTask = nil
     }
     deinit { linkMonitorTask?.cancel() }
     func connect() {
@@ -72,16 +77,19 @@ final class RuntimeModel: ObservableObject {
     private func connectAttempt() {
         do {
             rawConnectionError = nil
+            stopLinkMonitor()
             try startEngine()
             snapshot = nil; lastTraffic = nil; uploadRate = 0; downloadRate = 0
             onlineSince = nil
             peerQuality = [:]; pingRequests = [:]
             operationMessage = ""; phase = "connecting"
             connectionDetail = "Conectando ao Radmin…"
-            try send(["command": "connect", "name": deviceName, "force_relay": forceRelay])
+            try send(["command": "connect", "name": deviceName, "force_relay": forceRelay,
+                      "local_diagnostics": UserDefaults.standard.bool(forKey: "localDiagnostics")])
         } catch { phase = "error"; connectionDetail = error.localizedDescription; scheduleReconnect() }
     }
     func disconnect() {
+        stopLinkMonitor()
         connectionDesired = false; reconnectTask?.cancel(); reconnectTask = nil
         if input == nil {
             phase = "stopped"; connectionDetail = "Desconectado"
@@ -196,6 +204,7 @@ final class RuntimeModel: ObservableObject {
                 guard let self, self.generation == token else { return }
                 stdout.fileHandleForReading.readabilityHandler = nil
                 stderr.fileHandleForReading.readabilityHandler = nil
+                self.stopLinkMonitor()
                 self.input = nil; self.process = nil
                 self.operationPending = false; self.snapshot = nil
                 self.lastTraffic = nil; self.uploadRate = 0; self.downloadRate = 0
@@ -221,6 +230,7 @@ final class RuntimeModel: ObservableObject {
         return sequence
     }
     private func consume(_ data: Data) {
+        guard !data.isEmpty else { return }
         incoming.append(data)
         guard incoming.count <= 4 * 1024 * 1024 else {
             phase = "error"; connectionDetail = "Resposta do motor excedeu o limite"; process?.terminate(); return
@@ -241,6 +251,7 @@ final class RuntimeModel: ObservableObject {
                 rawConnectionError = phase == "error" ? rawDetail : nil
                 connectionDetail = event["display_detail"] as? String ?? rawDetail
                 if ["stopped", "error"].contains(phase) {
+                    stopLinkMonitor()
                     snapshot = nil; operationPending = false; lastTraffic = nil
                     uploadRate = 0; downloadRate = 0
                     peerQuality = [:]; pingRequests = [:]
@@ -265,7 +276,10 @@ final class RuntimeModel: ObservableObject {
                     probeSchedule.retain(connected)
                     for peer in changed { probeSchedule.forget(peer) }
                     snapshot = state
-                    if phase != "stopping" { phase = "online" }
+                    if phase != "stopping" {
+                        phase = "online"
+                        if connected.isEmpty { stopLinkMonitor() } else { startLinkMonitor() }
+                    }
                     if onlineSince == nil { onlineSince = now }
                     if now - (onlineSince ?? now) >= 30 { retryAttempt = 0 }
                     connectionDetail = state.interfaceReady ? "Conectado ao Radmin" : "Servidor conectado · aguardando adaptador"
