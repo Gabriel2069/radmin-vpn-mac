@@ -3,6 +3,7 @@ name: macOS checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,8 +37,15 @@ jobs:
       - name: OpenRad library tests
         run: cargo test --manifest-path vendor/openrad/Cargo.toml --lib --locked
       - name: Build signed application
-        run: zsh scripts/build-app.sh
+        run: zsh scripts/build-dmg.sh
       - name: Isolated Keychain and loopback fixtures
         run: |
           python3 scripts/test-identity-helper.py
           python3 scripts/test-network-probe.py
+      - name: Upload verified disk image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Radmin-VPN-Mac-DMG
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 7
